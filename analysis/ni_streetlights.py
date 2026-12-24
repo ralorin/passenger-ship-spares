@@ -1,5 +1,5 @@
 """
-Real-data analogue (E7): monthly spares of LED lanterns for each maintenance
+Real-data analogue: monthly spares of LED lanterns for each maintenance
 area of the Northern Ireland street lighting network.
 
 An area plays the part of a ship, a lantern family the part of a product

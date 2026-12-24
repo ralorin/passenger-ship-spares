@@ -13,7 +13,7 @@ ignored spread acts multiplicatively and preserves the mean:
 
 The predictor embarks q_p = min{q : F_Pois(q; lambda) >= p}.
 
-Proposition 1 (exact).  The cover actually delivered is
+Result 1 (exact).  The cover actually delivered is
 
     C(q_p) = E_u F_Pois(q_p; lambda e^{u - sigma^2/2}),
 
@@ -21,7 +21,7 @@ a one-dimensional integral. It depends on lambda and sigma separately: on
 lambda through the integer plan quantile q_p and the conditional Poisson, and
 on sigma through the mixing measure.
 
-Proposition 2 (first-order approximation only).  If sigma is small enough for
+Result 2 (first-order approximation only).  If sigma is small enough for
 a first-order expansion in u and lambda large enough for a normal
 approximation to the count, then with kappa = sigma * sqrt(lambda)
 

@@ -1,5 +1,5 @@
 """
-Simulated passenger-ship fleet (E2, E3): records, competing predictors and the
+Simulated passenger-ship fleet: records, competing predictors and the
 cover their spares plans achieve on missions they did not see.
 
 Fleet parameters are in fleet_params.json, with their sources. Every number
@@ -222,7 +222,7 @@ def dummies(d, col, levels):
 
 
 class Hier:
-    """Hierarchical NB model; random terms are global maker, ship, ship-product
+    """Hierarchical NB model; random terms are global maker, ship, ship-reference
     and optionally ship-mission (always the last, eliminated term)."""
 
     def __init__(self, train, levels, shock=False):

@@ -3,7 +3,7 @@ Hierarchical count model for cell aggregates, centralised and federated.
 
     y_c ~ NegBin(mu_c, phi)          (Poisson when phi = inf)
     log mu_c = log H_c + x_c' beta + sum_k b_k[level_k(c)]
-    b_k ~ N(0, sigma_k^2 I),   k in {manufacturer, model, datacentre, source, ...}
+    b_k ~ N(0, sigma_k^2 I),   k in {maker, product, ship, source, ...}
 
 y_c is the number of failures in cell c, H_c its exposure in device-hours. Cells
 with zero failures enter the likelihood like any other cell; nothing is taken

@@ -5,7 +5,7 @@ The last random term in `random` is eliminated inside every Newton step. Each
 cell belongs to exactly one level of that term, so its block of the Hessian is
 diagonal and the elimination costs nothing; what is left is a dense system in
 the coefficients and the remaining effects. Put the term with most levels last
-(ship x product in this paper). The objective, the prior on beta and the
+(ship x reference in this paper). The objective, the prior on beta and the
 optimiser are those of glmm.py, so both fits agree to the stopping tolerance.
 """
 import os

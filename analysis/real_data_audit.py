@@ -22,9 +22,9 @@ Sources examined
   4. Shipboard power-electronics field records: none found in the public
      domain.
 
-Only source 1 is used in the article, and only to characterise the degradation
-mechanism and the censoring it produces, not to estimate a failure rate, a
-temperature effect, a coverage or a spares count.
+The article reports no number from these sources. Source 1 shows a
+degradation mechanism and the censoring it produces; it gives no failure
+rate, temperature effect, coverage or spares count.
 
     python real_data_audit.py
 """

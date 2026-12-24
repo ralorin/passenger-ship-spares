@@ -15,7 +15,8 @@ Plans compared, for the grid of robust_plan.py part 1:
   equal_risk  every reference at a common marginal level, the smallest that
               meets the joint target
   indep       exact optimum of the problem with the references independent,
-              i.e. at a ship-wide share f = 0; feasible for every f (Prop. 3)
+              i.e. at a ship-wide share f = 0; feasible for every f by the
+              proposition of Section 3.2
   greedy      marginal analysis, largest gain in log J per unit cost
   exact       branch and bound
 

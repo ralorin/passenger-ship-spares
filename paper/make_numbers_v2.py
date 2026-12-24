@@ -2,7 +2,7 @@
 Numbers and tables for the experiments whose results are in data/v2, written
 to numbers_v2.tex and numbers_v2_manifest.csv with the provenance tags of
 make_numbers.py and one more:
-  PUBLICDATA  measured, from the public street-lighting records (E7)
+  PUBLICDATA  measured, from the public street-lighting records
 
     python make_numbers_v2.py
 """
@@ -44,7 +44,7 @@ def thou(n):
     return f"{int(n):,}".replace(",", "\\,")
 
 
-# one population (E6)
+# one population
 src = "analysis/single_plan.py -> data/v2/single_plan_grid.csv"
 G = pd.read_csv(os.path.join(V2, "single_plan_grid.csv"))
 put("spLamN", str(G.lam.nunique()), "ANALYTIC", src)
@@ -78,7 +78,7 @@ put("spNbShortOp", pct(op.short_negbin.max(), 2), "ANALYTIC", src, "lambda<=20, 
 put("spKapShortOp", pct(op.short_kappa.max(), 1), "ANALYTIC", src, "lambda<=20, sigma<=0.6")
 put("spPoisShortOp", pct(op.short_poisson.max(), 1), "ANALYTIC", src, "lambda<=20, sigma<=0.6")
 
-# stock vectors (E5)
+# stock vectors
 src = "analysis/robust_plan.py -> data/v2/robust_part1.csv, robust_part2.csv"
 R1 = pd.read_csv(os.path.join(V2, "robust_part1.csv"))
 uneq = R1[(R1.means == "skewed") | (R1.costs == "skewed")]
@@ -108,7 +108,7 @@ for plan, tag in (("conservative", "Cons"), ("averaged", "Avg")):
     put(f"rv{tag}JointMin", pct(g.joint_cover.min(), 1), "ANALYTIC", src)
     put(f"rv{tag}AggMin", pct(g.agg_cover.min(), 1), "ANALYTIC", src)
 
-# federated (E4)
+# federated
 src = "analysis/federated.py -> data/v2/federated.csv"
 F = pd.read_csv(os.path.join(V2, "federated.csv"))
 e = F[F.kind == "equivalence"]
@@ -122,7 +122,7 @@ put("fedFloats", f"{e.floats.median():,.0f}".replace(",", "\\,"), "SIM", src)
 put("fedOneShot", f"{e.oneshot_floats.median():,.0f}".replace(",", "\\,"), "SIM", src)
 put("fedRatio", f"{(e.floats / e.oneshot_floats).median():.0f}", "SIM", src)
 
-# campaigns (E1)
+# campaigns
 src = "analysis/campaign.py -> data/v2/campaign_summary.csv, campaign_reps.csv.gz"
 T = pd.read_csv(os.path.join(V2, "campaign_summary.csv"))
 Rp = pd.read_csv(os.path.join(V2, "campaign_reps.csv.gz"))
@@ -185,7 +185,7 @@ put("dsUnitsFiveMean", f"{r5.joint_units_predictive.mean():.0f}", "SIM", src)
 put("dsUnitsFiveMed", f"{r5.joint_units_predictive.median():.0f}", "SIM", src)
 put("dsUnitsOracle", f"{r5.joint_units_oracle.median():.0f}", "SIM", src)
 
-# fleet (E2, E3)
+# fleet
 FP = json.load(open(os.path.join(HERE, "..", "analysis", "fleet_params.json"), encoding="utf-8"))
 put("flShips", str(sum(c["ships"] for c in FP["classes"].values())), "SIM", "analysis/fleet_params.json")
 FS = os.path.join(V2, "fleet_summary.csv")
@@ -263,7 +263,7 @@ if os.path.exists(FS):
     put("flFleets", str(int(S.fleets.max())), "SIM", src)
     put("flMissions", thou(S.loc[("baseline", "mtbf"), "missions"].sum()), "SIM", src)
 
-# street lighting (E7)
+# street lighting
 NI = os.path.join(V2, "ni_results.json")
 if os.path.exists(NI):
     src = "analysis/ni_streetlights.py -> data/v2/ni_results.json, ni_results.csv"

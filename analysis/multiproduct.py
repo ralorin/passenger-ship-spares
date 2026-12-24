@@ -21,9 +21,8 @@ sigma^2 = tau^2 + omega^2 are compared:
 Both give the same marginal distribution for a single population, and the same
 mean for the total; they differ only in the dependence between products of one
 ship. That dependence changes the number of spares a multi-product ship must
-embark, and the two structures are hard to tell apart from prediction alone,
-so the manuscript treats the allocation as unidentified until a fleet
-measures it.
+embark when only the total counts (the aggregate criterion of Section 3.2
+of the article).
 
 The count distribution of the total is computed exactly (to quadrature and
 truncation error, both reported): for each node of the ship-wide term the

@@ -6,8 +6,8 @@ For ship s, reference p and mission t
     y_spt ~ Poisson(m * a_p * exp(u_s + w_sp + e_spt - (tau^2 + omega^2 + eps^2)/2))
 
 with a_p = 1 (balanced) or proportional to 1:2:4:8 (unbalanced), scaled to mean 1.
-Every campaign is fitted three times with hglmm (ship + ship-product, ship only,
-ship-product only; reference as fixed effect), which gives the estimates and
+Every campaign is fitted three times with hglmm (ship + ship-reference, ship only,
+ship-reference only; reference as fixed effect), which gives the estimates and
 the boundary LRT for each component. Then a 99 % plan for an unseen ship's
 zone is built from the fit in four ways and its cover is computed exactly
 under the true model:

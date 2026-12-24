@@ -1,6 +1,7 @@
 """
-Figure of the manuscript, built from one result file; its caption states the
-provenance.
+Figure of the IEEE version of the manuscript (tag v1.2-tr), built from one
+result file; its caption states the provenance. The elsarticle version has
+no figure.
 
   fig_zone   ANALYTIC   99% plan for a zone against the number of references,
                         under the two allocations, and the cover of a plan

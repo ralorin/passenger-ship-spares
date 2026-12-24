@@ -1,6 +1,6 @@
 """
 Stock vectors for a zone when references differ, and the price of not knowing
-how the latent spread splits between ship and ship-product terms.
+how the latent spread splits between ship and ship-reference terms.
 
 Part 1. Smallest-cost vector (marginal analysis) against a common stock and
 against per-reference quantiles, for unequal means and unit costs.

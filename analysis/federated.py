@@ -2,7 +2,7 @@
 Federated Laplace fit with the whole local block eliminated by each holder.
 
 Holder s keeps v_s = (u_s, w_s1, ..., w_sP): its ship effect and the
-ship-product effects of its own references. None of them appears in another
+ship-reference effects of its own references. None of them appears in another
 holder's cells, so the joint Hessian is block-arrowhead in (gamma, v_1..v_S)
 and each holder can send
 
