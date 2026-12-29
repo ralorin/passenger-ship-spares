@@ -1,0 +1,17 @@
+{
+ "node": "AMD64",
+ "system": "Windows-10-10.0.26300-SP0",
+ "processor": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+ "cores": 8,
+ "memory_gb": 31.7,
+ "python": "3.10.0",
+ "numpy": "2.2.6",
+ "scipy": "1.15.3",
+ "pandas": "2.3.3",
+ "blas_threads": "1",
+ "seed": 20270102,
+ "started": "2026-12-27T19:47:31+0100",
+ "temperature_c": NaN,
+ "clock_mhz": NaN,
+ "throttled": ""
+}

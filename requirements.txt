@@ -1,0 +1,6 @@
+# planner, tests and experiments
+numpy==2.2.6
+scipy==1.15.3
+pandas==2.3.3
+highspy==1.15.1
+pytest==9.1.1

@@ -1,0 +1,5 @@
+ship,ship_ref,ship_mission,item,hours,mtbf_h,cost,held
+S03,S03/fan_coil_drive,S03/next,fan_coil_drive,252000,560000,4.0,5
+S03,S03/lighting_driver,S03/next,lighting_driver,420000,5190000,1.0,4
+S03,S03/usb_supply,S03/next,usb_supply,100800,9090000,0.6,3
+S03,S03/vfd,S03/next,vfd,13440,540000,8.0,0

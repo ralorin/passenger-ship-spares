@@ -1,0 +1,504 @@
+{
+ "base": {
+  "plan": [
+   4,
+   3,
+   9,
+   4,
+   1,
+   2,
+   2
+  ],
+  "cost": 67.6,
+  "volume": 123.7
+ },
+ "budget": [
+  {
+   "budget": 30.0,
+   "cover": 0.8059579494749664,
+   "cost": 29.900000000000002,
+   "plan": [
+    3,
+    3,
+    3,
+    3,
+    0,
+    1,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "budget": 40.0,
+   "cover": 0.9247282520286277,
+   "cost": 39.900000000000006,
+   "plan": [
+    3,
+    3,
+    5,
+    3,
+    1,
+    1,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "budget": 50.0,
+   "cover": 0.9569206415850082,
+   "cost": 49.699999999999996,
+   "plan": [
+    3,
+    4,
+    7,
+    4,
+    1,
+    1,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "budget": 60.0,
+   "cover": 0.9821088149058954,
+   "cost": 59.599999999999994,
+   "plan": [
+    4,
+    3,
+    7,
+    4,
+    1,
+    2,
+    2
+   ],
+   "certified": true
+  },
+  {
+   "budget": 67.6,
+   "cover": 0.9904620277649749,
+   "cost": 67.6,
+   "plan": [
+    4,
+    3,
+    9,
+    4,
+    1,
+    2,
+    2
+   ],
+   "certified": true
+  },
+  {
+   "budget": 80.0,
+   "cover": 0.9949700391544154,
+   "cost": 79.6,
+   "plan": [
+    5,
+    4,
+    9,
+    6,
+    1,
+    2,
+    3
+   ],
+   "certified": true
+  },
+  {
+   "budget": 100.0,
+   "cover": 0.9989153582922711,
+   "cost": 99.8,
+   "plan": [
+    6,
+    4,
+    13,
+    7,
+    2,
+    2,
+    3
+   ],
+   "certified": true
+  }
+ ],
+ "least_volume": {
+  "volume": 123.7,
+  "plan": [
+   4,
+   3,
+   9,
+   4,
+   1,
+   2,
+   2
+  ],
+  "cost": 67.6,
+  "certified": true
+ },
+ "storage": [
+  {
+   "limit": 120,
+   "cover": 0.9884590340489927,
+   "volume": 119.7,
+   "cost": 64.8,
+   "plan": [
+    4,
+    3,
+    8,
+    5,
+    1,
+    2,
+    2
+   ],
+   "certified": true
+  },
+  {
+   "limit": 100,
+   "cover": 0.9694574242906109,
+   "volume": 100.0,
+   "cost": 61.199999999999996,
+   "plan": [
+    5,
+    4,
+    9,
+    4,
+    1,
+    2,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "limit": 90,
+   "cover": 0.9622004740466034,
+   "volume": 90.0,
+   "cost": 54.4,
+   "plan": [
+    5,
+    4,
+    7,
+    5,
+    1,
+    2,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "limit": 80,
+   "cover": 0.9493296752313191,
+   "volume": 80.0,
+   "cost": 48.3,
+   "plan": [
+    5,
+    5,
+    6,
+    4,
+    1,
+    1,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "limit": 70,
+   "cover": 0.9249428450164505,
+   "volume": 69.9,
+   "cost": 40.5,
+   "plan": [
+    3,
+    4,
+    5,
+    3,
+    1,
+    1,
+    1
+   ],
+   "certified": true
+  },
+  {
+   "limit": 60,
+   "cover": 0.8553881833324821,
+   "volume": 59.9,
+   "cost": 33.3,
+   "plan": [
+    3,
+    4,
+    4,
+    2,
+    0,
+    1,
+    1
+   ],
+   "certified": true
+  }
+ ],
+ "storage_and_cost": [
+  {
+   "level": 0.95,
+   "limit": 90,
+   "free_cost": 47.300000000000004,
+   "free_volume": 80.9,
+   "status": "Optimal",
+   "cost": 47.300000000000004,
+   "plan": [
+    3,
+    2,
+    7,
+    3,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "level": 0.95,
+   "limit": 80,
+   "free_cost": 47.300000000000004,
+   "free_volume": 80.9,
+   "status": "Infeasible",
+   "cost": null,
+   "plan": null
+  },
+  {
+   "level": 0.975,
+   "limit": 105,
+   "free_cost": 56.5,
+   "free_volume": 107.9,
+   "status": "Infeasible",
+   "cost": null,
+   "plan": null
+  },
+  {
+   "level": 0.975,
+   "limit": 97,
+   "free_cost": 56.5,
+   "free_volume": 107.9,
+   "status": "Infeasible",
+   "cost": null,
+   "plan": null
+  }
+ ],
+ "criticality": {
+  "plan": [
+   2,
+   2,
+   9,
+   3,
+   0,
+   1,
+   3
+  ],
+  "cost": 68.30000000000001,
+  "groups": {
+   "technical and fan-coil drives, 99.5 %": {
+    "cost": 60.0,
+    "cover": 0.9956746203584368
+   },
+   "the rest, 95 %": {
+    "cost": 8.3,
+    "cover": 0.9556594690431459
+   }
+  },
+  "joint": 0.9515258790314796
+ },
+ "frontier": [
+  {
+   "sigma": 0.3,
+   "level": 0.8,
+   "cost": 26.5,
+   "units": 10,
+   "certified": true
+  },
+  {
+   "sigma": 0.3,
+   "level": 0.9,
+   "cost": 33.099999999999994,
+   "units": 13,
+   "certified": true
+  },
+  {
+   "sigma": 0.3,
+   "level": 0.95,
+   "cost": 39.3,
+   "units": 16,
+   "certified": true
+  },
+  {
+   "sigma": 0.3,
+   "level": 0.975,
+   "cost": 47.9,
+   "units": 18,
+   "certified": true
+  },
+  {
+   "sigma": 0.3,
+   "level": 0.99,
+   "cost": 54.6,
+   "units": 21,
+   "certified": true
+  },
+  {
+   "sigma": 0.3,
+   "level": 0.995,
+   "cost": 59.599999999999994,
+   "units": 23,
+   "certified": true
+  },
+  {
+   "sigma": 0.3,
+   "level": 0.999,
+   "cost": 74.8,
+   "units": 27,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.8,
+   "cost": 29.099999999999998,
+   "units": 12,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.9,
+   "cost": 37.3,
+   "units": 15,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.95,
+   "cost": 47.300000000000004,
+   "units": 18,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.975,
+   "cost": 56.5,
+   "units": 20,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.99,
+   "cost": 67.6,
+   "units": 25,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.995,
+   "cost": 80.19999999999999,
+   "units": 28,
+   "certified": true
+  },
+  {
+   "sigma": 0.6,
+   "level": 0.999,
+   "cost": 101.3,
+   "units": 38,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.8,
+   "cost": 32.9,
+   "units": 14,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.9,
+   "cost": 50.699999999999996,
+   "units": 22,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.95,
+   "cost": 71.4,
+   "units": 29,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.975,
+   "cost": 98.1,
+   "units": 39,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.99,
+   "cost": 140.5,
+   "units": 56,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.995,
+   "cost": 180.8,
+   "units": 71,
+   "certified": true
+  },
+  {
+   "sigma": 1.2,
+   "level": 0.999,
+   "cost": 308.3,
+   "units": 116,
+   "certified": true
+  }
+ ],
+ "two_targets": [
+  {
+   "drives": 0.995,
+   "rest": 0.8,
+   "cost": 63.8,
+   "cost_drives": 60.0,
+   "units": 16,
+   "joint": 0.8067103376779208,
+   "certified": true
+  },
+  {
+   "drives": 0.995,
+   "rest": 0.9,
+   "cost": 66.5,
+   "cost_drives": 60.0,
+   "units": 18,
+   "joint": 0.9187416158942225,
+   "certified": true
+  },
+  {
+   "drives": 0.995,
+   "rest": 0.95,
+   "cost": 68.3,
+   "cost_drives": 60.0,
+   "units": 20,
+   "joint": 0.9515258790314797,
+   "certified": true
+  },
+  {
+   "drives": 0.995,
+   "rest": 0.99,
+   "cost": 72.5,
+   "cost_drives": 60.0,
+   "units": 23,
+   "joint": 0.9870435321119,
+   "certified": true
+  }
+ ],
+ "rounded_rates_cover": 0.9906432132453081,
+ "rounded_rates_plan": {
+  "plan": [
+   4,
+   3,
+   9,
+   4,
+   1,
+   2,
+   2
+  ],
+  "cost": 67.6,
+  "true_cover": 0.9904620277649749
+ }
+}

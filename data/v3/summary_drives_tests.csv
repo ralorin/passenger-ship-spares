@@ -1,0 +1,5 @@
+blocks,together,t_test,count
+16,False,0.0059,0.03235
+16,True,0.00025,0.0
+32,False,0.01135,0.037
+32,True,5e-05,0.0

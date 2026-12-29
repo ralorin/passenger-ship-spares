@@ -1,0 +1,17 @@
+group,days,method,sum,size
+family,14,coef,8,1498
+family,14,full,7,1498
+family,14,own rate,38,1498
+family,14,pooled,8,1498
+family,28,coef,4,747
+family,28,full,4,747
+family,28,own rate,29,747
+family,28,pooled,5,747
+model,14,coef,10,6764
+model,14,full,10,6764
+model,14,own rate,51,6764
+model,14,pooled,15,6764
+model,28,coef,8,3373
+model,28,full,8,3373
+model,28,own rate,48,3373
+model,28,pooled,10,3373

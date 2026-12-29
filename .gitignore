@@ -24,3 +24,6 @@ deliverables/
 
 # other publications kept here for reference
 A_Deployment-Oriented_*.pdf
+
+# default output of paper_numbers.py and figures.py
+build/

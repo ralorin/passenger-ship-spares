@@ -1,0 +1,5 @@
+# figures and earlier analysis scripts
+-r requirements.txt
+matplotlib==3.10.9
+numba==0.66.0
+statsmodels==0.14.2
