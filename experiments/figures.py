@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.legend_handler import HandlerTuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..")]
@@ -92,15 +93,16 @@ def against_theory(a, ms=4.5):
 def records():
     """Cost of an estimated record against a known dependence, unequal items, and the record at
     which both weigh the same, simulated and by the formula."""
-    fig, ax = plt.subplots(1, 3, figsize=(WIDTH, 2.6), layout="constrained", gridspec_kw=dict(width_ratios=(1, 1, 1.15)))
+    fig, ax = plt.subplots(1, 3, figsize=(WIDTH, 2.7), layout="constrained", gridspec_kw=dict(width_ratios=(1, 1, 1.15)))
     for a, name, plans, col, mk, title in ((ax[0], "check", "matched", ORANGE, "s", "(a) Dispersion known"), (ax[1], "model", "gamma", AQUA, "o", "(b) Dispersion estimated")):
         t, c = read(f"record_{name}.csv"), read(f"dependence_{plans}.csv")
         t, c = t[(t.kind == "matched") & (t.level == 0.99)], c[(c.level == 0.99) & (c.rep >= FRESH)]
         c = c.assign(save=1 - c.plan / c.robust)
-        g = 100 * t.groupby("T")[["know", "theory", "theory_move"]].mean()
+        g = 100 * t.groupby("T")[["know", "know_100", "theory", "theory_move"]].mean()
         a.plot(g.index, g.theory_move, "-", color=INK, lw=1, label="Load $G$")
         a.plot(g.index, g.theory, "--", color=INK, lw=0.8, label="Simple load $G_0$")
         a.plot(g.index, g.know, ls="", marker=mk, color=col, label="Simulated")
+        a.plot(g.index, g.know_100, ls="", marker=mk, mfc="none", mec=col, mew=0.9, label="Simulated, $f=1$")
         for f, ls in ((1.0, "-"), (0.5, "--"), (0.25, ":")):
             v = 100 * c[c.f == f].save.mean()
             a.axhline(v, color=BLUE, ls=ls, lw=1.1, label="Known $f$" if f == 1 else None)
@@ -114,19 +116,25 @@ def records():
         a.set_xlabel("Periods on record, $T$")
         a.set_title(title, loc="left")
         a.grid(axis="y")
-    ax[0].legend(loc="lower left", borderaxespad=0.1, handlelength=1.4)
+    h, l = ax[0].get_legend_handles_labels()
+    other = ax[1].get_legend_handles_labels()[0]
+    fig.legend([(x, y) if n.startswith("Simulated") else x for x, y, n in zip(h, other, l)], l, loc="outside lower left", ncol=5,
+               handler_map={tuple: HandlerTuple(None, pad=0.2)}, handlelength=2, columnspacing=1.2)
     ax[0].set_ylabel("Mean saving (% of cost)")
     a = ax[2]
     against_theory(a, 4)
     a.set_xlabel(r"Predicted, $T^*$ (periods)")
     a.set_ylabel("Simulated (periods)")
     a.set_title("(c) Break-even record", loc="left")
-    a.legend(title="Dispersion", title_fontsize=6.5, fontsize=6.5, loc="upper left", borderaxespad=0.1, handletextpad=0.1, bbox_to_anchor=(0, 0.82))
+    first = a.legend(title="Dispersion", title_fontsize=6.5, fontsize=6.5, loc="upper left", borderaxespad=0.1, handletextpad=0.1, bbox_to_anchor=(0, 0.82))
+    a.add_artist(first)
+    marks = [a.plot([], [], ls="", marker="o", ms=4, color=GREY, mfc=face, mew=0.8)[0] for face in (GREY, "white")]
+    a.legend(marks, ["99%", "95%"], title="Target", title_fontsize=6.5, fontsize=6.5, loc="lower right", borderaxespad=0.1, handletextpad=0.1, bbox_to_anchor=(1, 0.14))
     return fig
 
 
 def mining():
-    F, E, T, V, S = (read(f"{n}.csv") for n in ("summary_machines_forward", "summary_machines_equal", "summary_machines_theory", "summary_machines_value", "machines_spread_84d"))
+    F, E, T, S = (read(f"{n}.csv") for n in ("summary_machines_forward", "summary_machines_equal", "summary_machines_theory", "machines_spread_84d"))
     fig, ax = plt.subplots(1, 3, figsize=(WIDTH, 2.75), layout="constrained", gridspec_kw=dict(width_ratios=(1.1, 0.8, 1.1)))
     a, F = ax[0], F[F.days == 84]
     x0 = np.arange(4)
@@ -155,22 +163,20 @@ def mining():
     g = 100 * e[(e.method == "alone") & (e.full == 0)].groupby("T").cost.agg(["mean", "min", "max"])
     g = g[e[(e.method == "alone") & (e.full == 0)].groupby("T").fleet.nunique() == e.fleet.nunique()]
     a.fill_between(g.index, g["min"], g["max"], color=ORANGE, alpha=0.18, lw=0)
-    a.plot(g.index, g["mean"], "-", color=ORANGE, marker="s", label="Longer record")
+    a.plot(g.index, g["mean"], "-", color=ORANGE, marker="s", label="Observed")
     t = T[(T.days == 84) & (T.level == 0.95)]
-    a.plot(g.index, [100 * t[f"cost_{n}_rel"].mean() for n in g.index], ":", color=INK, lw=1.2, label="Longer record, predicted by $G$")
-    j = 100 * V[(V.days == 84) & (V.level == 0.95) & (V.method == "joint") & (V.against == "shared")].saving
+    a.plot(g.index, [100 * t[f"cost_{n}_rel"].mean() for n in g.index], ":", color=INK, lw=1.2, label="Predicted by $G$")
+    j = 100 * E[(E.days == 84) & (E.target == 0.95) & (E.method == "joint") & (E.full == 1)].cost
     a.axhspan(j.min(), j.max(), color=BLUE, alpha=0.18, lw=0)
-    a.axhline(j.mean(), color=BLUE, ls="--", label="Dependence")
+    a.axhline(j.mean(), color=BLUE, ls="--", label="Joint plan, half the record")
     a.set_xscale("log")
-    a.set_yscale("log")
-    a.set_yticks([0.3, 1, 3, 10, 30], ["0.3", "1", "3", "10", "30"])
-    a.set_ylim(0.06, 60)
+    a.set_ylim(-4, 54)
     a.set_xticks([10, 50, 200], ["10", "50", "200"])
     a.minorticks_off()
     a.set_xlabel("Machine-periods on record")
-    a.set_ylabel("Saving (% of cost)")
-    a.set_title("(c) Value, target 95%", loc="left")
-    a.legend(loc="lower left", borderaxespad=0.1)
+    a.set_ylabel("Extra cost (%)")
+    a.set_title("(c) Price of a record", loc="left")
+    a.legend(loc="upper center", bbox_to_anchor=(0.45, -0.24), handletextpad=0.4)
     for a in (ax[0], ax[2]):
         a.grid(axis="y")
     return fig
@@ -198,17 +204,17 @@ def graphical():
     a.set_title("Break-even record", loc="left")
     a.legend(title="Dispersion", title_fontsize=11, fontsize=11, loc="upper left", borderaxespad=0.1, handletextpad=0.1, bbox_to_anchor=(0, 0.83))
     a = ax[2]
-    E, V = read("summary_machines_equal.csv"), read("summary_machines_value.csv")
+    E = read("summary_machines_equal.csv")
     e = E[(E.days == 84) & (E.target == 0.95)]
     g = 100 * e[(e.method == "alone") & (e.full == 0) & (e["T"] <= 200)].groupby("T").cost.mean()
-    a.plot(g.index, g, "-", color=ORANGE, marker="s", label="Longer record")
-    a.axhline(100 * V[(V.days == 84) & (V.level == 0.95) & (V.method == "joint") & (V.against == "shared")].saving.mean(), color=BLUE, ls="--", label="Dependence")
+    a.plot(g.index, g, "-", color=ORANGE, marker="s", label="Short record")
+    a.axhline(100 * e[(e.method == "joint") & (e.full == 1)].cost.mean(), color=BLUE, ls="--", label="Joint plan")
     a.set_xscale("log")
     a.set_xticks([10, 50, 200], ["10", "50", "200"])
     a.minorticks_off()
     a.set_ylim(0, 40)
     a.set_xlabel("Machine-periods on record")
-    a.set_ylabel("Saving (% of cost)")
+    a.set_ylabel("Cost over half the record (%)")
     a.set_title("Mining fleets, 95% target", loc="left")
     a.legend(loc="upper right", borderaxespad=0.1)
     return fig

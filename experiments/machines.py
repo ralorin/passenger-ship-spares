@@ -18,6 +18,7 @@ last few periods (last N) and the part "checks" were added after the first resul
               last N   the same fitted to the last N periods of 84 days
               shared   the same with effects of the machine-period and of the date,
                        refitted once a year; plan for any dependence and joint plan
+              yearly   the integrated model refitted on the same dates as `shared`
   spread    sizes of the shared and of the item effects in each fleet
   length    machine-periods split at random in two halves: plans from T periods of one
             half are tried on the other half, with and without the shared effect; with
@@ -123,6 +124,10 @@ def forward(a):
         m = CountModel(train, [], terms).fit()
         draws["shared"] = (m, m.draws(8000, rng))
         info.append(dict(fleet=fleet, block=b, days=days, ess=m.ess, grad=m.grad, phi=m.phi, **{f"sd_{t}": s for t, s in zip(terms, m.sigma)}))
+    elif stage == 3:
+        test = g[(g.block >= b) & (g.block < b + year)]
+        m = CountModel(train, [], by_levels(train, ["ref", "asset", "mr"])).fit()
+        draws["yearly"] = (m, m.draws(8000, rng))
     elif stage == 2:
         test = g[g.block == b]
         for w in WINDOWS:
@@ -301,7 +306,7 @@ def main():
             if a.silences:
                 jobs += [(f, b, a.days, 0, True) for b in blocks]
             else:
-                jobs += [(f, b, a.days, 1, False) for b in blocks if (b - 3 * year) % year == 0] + [(f, b, a.days, s, False) for b in blocks for s in (0, 2)]
+                jobs += [(f, b, a.days, s, False) for b in blocks if (b - 3 * year) % year == 0 for s in (1, 3)] + [(f, b, a.days, s, False) for b in blocks for s in (0, 2)]
         jobs.sort(key=lambda j: (j[3] != 1, -j[1]))
         run = forward
     elif a.part == "spread":

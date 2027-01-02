@@ -89,13 +89,13 @@ Set `OPENBLAS_NUM_THREADS=1`. Times are for a laptop with four cores.
 
 | Command (in `experiments/`) | Output in `data/v3/` | Paper | Time |
 | --- | --- | --- | --- |
-| `limits.py` | `limits.json` | limits of the theory | seconds |
+| `limits.py` | `limits.json` | limits of the theory | 1 min |
 | `scaling.py` | `scaling.csv` | exact solution and scalability | 25 min |
 | `dependence_value.py map`, `matched`, `events`, `negative`, `rates`, `both`, `gamma` | `dependence_*.csv` | value of the dependence, errors in the rates | 1 h, 14 cores |
 | `machines.py length`, `spread`, `forward`, each with `--days 84` and `28` | `raw/machines_*`, `machines_spread_*` | mining fleets | 1.5 h with 14 cores |
 | `machines.py forward --silences` | `raw/machines_forward_84d_silences*` | the same without leaving out the periods without orders (supplement) | 5 min with 14 cores |
 | `machines.py checks` | `raw/machines_checks_*` | mining fleets, other periods, lost orders, shuffled orders (supplement) | 5 min with 14 cores |
-| `stores.py forward`, `halves`, both with `--days 28` and `84` | `raw/stores_*` | mining fleets, one store for the whole fleet | 15 min with 14 cores |
+| `stores.py forward`, `halves`, `late`, `years`, all with `--days 28` and `84` | `raw/stores_*` | mining fleets, one store for the whole fleet; `late` and `years` look for the reason of the low cover of `halves` | 25 min with 14 cores |
 | `scenario_check.py` | `scenario_check.csv` | plans from simulated scenarios (supplement) | 2 min |
 | `record_check.py posterior`, `model`, both also with `--pilot` and with `--shared 0.5`, and `fleets` | `record_check*.csv`, `record_model*.csv`, `record_fleets.csv` | cost of planning from simulated records | 4 h with 14 cores |
 | `estimation.py plans --reps 100`, `plans --reps 40 --mean 0.25`, `scales --reps 40` | `raw/estimation_*` | how much record is needed | 3 h |
@@ -114,6 +114,12 @@ Set `OPENBLAS_NUM_THREADS=1`. Times are for a laptop with four cores.
 | `summary.py` with `fleets`, `priors`, `mission`, `events`, `records`, `drives`, `estimation`, `machines`, `assumed`, `stores`, `break_even` | `summary_*.csv` | intervals over fleets and blocks, break-even records | 15 min |
 | `verify.py replay`, `starts` | `verify_*.csv` | stored results against the present code | 20 min |
 | `paper_numbers.py`, `figures.py` | LaTeX macros, tables, figures | all | 1 min |
+
+In `record_check*.csv` and `record_model*.csv`, `know` is the extra cost of the plans at the mean
+cover of the plan for the true laws if the items of the period planned are independent. `know_25`,
+`know_50` and `know_100` are the same if they share that percentage of the variance of their
+rates. In `raw/machines_forward_*`, `yearly` is the model without common effects refitted only on
+the dates on which the one with them is.
 
 Every script fixes its seeds. A run with other versions of the libraries or on another
 processor can still differ slightly in a few fleets, because some random generators use a

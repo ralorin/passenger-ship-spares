@@ -6,6 +6,9 @@ pooled   two items that can replace each other, drawing on one stock: cover and
          expected shortage of the pooled stock against the shared fraction f
 opposed  a shared factor that raises one demand and lowers the other
 rates    cover lost to an error in the failure rates, against the worst dependence
+weak     break-even record over T* as the dependence vanishes, in a case without simulation:
+         equal items, log-linear tails with known slope, normal errors in the log tails and
+         a normal copula with one factor
 
     python limits.py            writes data/v3/limits.json
 """
@@ -15,7 +18,8 @@ import os
 import sys
 
 import numpy as np
-from scipy.stats import poisson
+from scipy.optimize import brentq
+from scipy.stats import norm, poisson, qmc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -68,7 +72,30 @@ def rates(level=0.99):
     return out
 
 
+def weak(levels=(0.95, 0.99, 0.999), rhos=(0.02, 0.1, 0.4), P=5, var=4.0):
+    """`var` / T is the variance of each estimated log tail, so the load is var / 2."""
+    z, w = np.polynomial.hermite_e.hermegauss(40)
+    w = w / w.sum()
+
+    def cover(q, r):
+        c = norm.isf(q)[..., None]
+        return np.exp(np.log(norm.cdf((c - math.sqrt(r) * z) / math.sqrt(1 - r))).sum(axis=-2)) @ w
+
+    e = norm.ppf(qmc.Sobol(P, seed=3).random_base2(11).clip(1e-9, 1 - 1e-9))
+    e = np.vstack([e, -e])
+    out = []
+    for g in levels:
+        q = 1 - g ** (1 / P)                                        # risk of each item in the independence plan
+        for r in rhos:
+            J = cover(np.full(P, q), r)
+            gain = (1 - g) / (1 - J)                                # theta over its value for independent items
+            cut = math.log(brentq(lambda x: cover(np.full(P, x), r) - g, q, 0.5) / q)       # saving, in logs of the risk
+            short = lambda t: cover(np.minimum(q * np.exp(-math.sqrt(var / math.exp(t)) * e - cut), 0.9), r).mean() - J
+            out.append(dict(level=g, rho=r, gain=gain, ratio=math.exp(brentq(short, 0, 14)) * (gain - 1) / (var / 2)))
+    return out
+
+
 if __name__ == "__main__":
-    r = dict(floor=floor(), pooled=pooled(), opposed=opposed(), rates=rates())
+    r = dict(floor=floor(), pooled=pooled(), opposed=opposed(), rates=rates(), weak=weak())
     json.dump(r, open(os.path.join(HERE, "..", "data", "v3", "limits.json"), "w"), indent=1)
     print(json.dumps(r, indent=1))

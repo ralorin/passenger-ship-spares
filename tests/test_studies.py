@@ -1,17 +1,20 @@
 import itertools
+import math
 import os
 import sys
 
 import numpy as np
 import pytest
+from scipy.special import gammaincinv, ndtr
 from scipy.stats import nbinom
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "experiments"))
 from dependence_value import rate_variance  # noqa: E402
 from jointspares.laws import negative_binomial, poisson_lognormal  # noqa: E402
+import limits  # noqa: E402
 import machines  # noqa: E402
 import stores  # noqa: E402
-from record_check import at_cover, gamma_problem, posterior, predictive, rate_grid, scores  # noqa: E402
+from record_check import SHARES, at_cover, gamma_problem, lognormal_problem, posterior, predictive, rate_grid, scores  # noqa: E402
 from scenario_check import scenario_plan  # noqa: E402
 
 
@@ -116,3 +119,31 @@ def test_coincidence_of_shortages_under_a_common_effect():
     assert theta == pytest.approx(short[short > 0].mean(), rel=0.004)
     assert 1 < apart < theta
     assert coincidence(lam, phi, 1e-9, s)[0] == pytest.approx(coincidence(lam, phi, 1e-9, s)[1], rel=1e-6)
+
+
+@pytest.mark.parametrize("gamma", [False, True])
+def test_cover_of_a_plan_when_the_items_share_their_variance(gamma):
+    """Quadrature against simulated periods, for plans other than that of the true laws too."""
+    lam, cost, sig = np.array([0.5, 1.0, 2.0]), np.array([4.0, 2.0, 1.0]), 0.9
+    shape = 1 / math.expm1(sig ** 2)
+    x = gamma_problem(lam, cost, shape, 0.95) if gamma else lognormal_problem(lam, cost, sig, 0.95)
+    rng, n = np.random.default_rng(8), 50000
+    for plan in (x.plan, x.plan + [-1, 1, 2]):
+        c = x.covers(plan)
+        assert c[0] == pytest.approx(x.cover(plan)) and np.all(np.diff(c) > 0)
+        for f, v in zip(SHARES, c[1:]):
+            z = scores(rng, n, 3, f)
+            m = gammaincinv(shape, ndtr(z)) / shape if gamma else np.exp(sig * z - sig ** 2 / 2)
+            assert (rng.poisson(lam * m) <= plan).all(axis=1).mean() == pytest.approx(v, abs=4 * math.sqrt(v * (1 - v) / n))
+
+
+def test_break_even_formula_is_exact_for_a_weak_dependence():
+    weak, strong = (limits.weak(levels=(0.99,), rhos=(r,))[0]["ratio"] for r in (0.02, 0.4))
+    assert abs(weak - 1) < 0.01 < strong - 1
+
+
+def test_dates_of_the_shortages_match_the_cover():
+    rows, _, dates = stores.years(("truck 4", 0, 84))
+    for r in rows:
+        mine = [d["short"] for d in dates if d["method"] == r["method"] and d["level"] == r["level"]]
+        assert len(mine) == r["n"] and mine.count(0) == r["covered"]

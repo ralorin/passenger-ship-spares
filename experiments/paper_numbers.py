@@ -19,6 +19,7 @@ from scipy.stats import t as student
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..")]
+from jointspares.budget import break_even, together  # noqa: E402
 from jointspares.laws import trapezoid_error  # noqa: E402
 from machines import MIN_ORDERS, load  # noqa: E402
 from dependence_value import FRESH  # noqa: E402
@@ -83,13 +84,17 @@ def crossing(t, save, col="know"):
 
 def mean_se(t, col="know", d=1):
     """Mean over the problems in %, with the error of the simulation in brackets."""
-    return f"{100 * t[col].mean():.{d}f} ({100 * np.sqrt((t[col + '_se'] ** 2).sum()) / len(t):.{d}f})"
+    se = t[col.replace("know", "know_se")]
+    return f"{100 * t[col].mean():.{d}f} ({100 * np.sqrt((se ** 2).sum()) / len(t):.{d}f})"
 
 
 def theory():
     L = json.load(open(os.path.join(V3, "limits.json")))
     for k, g in zip("ABCD", (0.95, 0.975, 0.99, 0.999)):
         N["floor" + k] = f"{100 * (1 + np.log(g)):.{4 if g == 0.999 else 2}f}"
+    for g, k in ((0.95, "Low"), (0.99, ""), (0.999, "High")):
+        for r, w in ((0.02, "Weak"), (0.4, "Strong")):
+            N["lw" + w + k] = f"{next(x['ratio'] for x in L['weak'] if x['level'] == g and x['rho'] == r):.3f}"
     N["floorNN"] = f"{100 * (1 + np.log(0.99)):.2f}"
     # errors in the rates against ignorance of the dependence, on the ship
     r, c = read("dependence_rates.csv"), read("ship_case.csv")
@@ -155,10 +160,13 @@ def record_costs():
             N[w + "RatioLo" + k], N[w + "RatioHi" + k] = f"{q.min():.2f}", f"{q.max():.2f}"
             round2 = lambda e: num(float(f"{e:.2g}")) if 0 < e < np.inf else {0: "below 25", np.inf: "beyond 2500"}[e]
             for v, f in (("Quarter", 0.25), ("", 0.5), ("Full", 1.0)):
-                N[w + "Even" + v + k] = round2(crossing(x, z[z.f == f].save.mean()))
-                N[w + "Save" + v + k] = f"{100 * z[z.f == f].save.mean():.1f}"
+                s = z[z.f == f].save                       # the true cover is that of items with the same dependence
+                N[w + "Even" + v + k] = round2(crossing(x, s.mean(), f"know_{100 * f:.0f}"))
+                N[w + "Save" + v + k], N[w + "SaveMid" + v + k] = f"{100 * s.mean():.1f}", f"{100 * s.median():.1f}"
+                for u, n in (("Fifty", 50), ("FiveH", 500)):
+                    N[w + u + "With" + (v or "Half") + k] = f"{100 * x[x['T'] == n][f'know_{100 * f:.0f}'].mean():.1f}"
             for v, sg in (("Calm", 0.3), ("Mid", 0.6), ("Wide", 1.2)):
-                N[w + "Even" + v + k] = round2(crossing(x[x.sigma == sg], z[(z.f == 0.5) & (z.sigma == sg)].save.mean()))
+                N[w + "Even" + v + k] = round2(crossing(x[x.sigma == sg], z[(z.f == 0.5) & (z.sigma == sg)].save.mean(), "know_50"))
             # share of the risk allowed that both plans of each comparison spend
             N[w + "Spent" + k], N[w + "SpentAim" + k] = (f"{100 * (1 - v) / (1 - g):.0f}" for v in (z[z.f == 0.5].cover_plan.mean(), x.aim.mean()))
     for w, (t, _) in two.items():                          # the simple load against the load
@@ -181,25 +189,25 @@ def record_costs():
         for j, n in enumerate((25, 100, 500, 2500)):
             rows.append(f"{name if j == 0 else ''} & {num(n)} & " + " & ".join(" & ".join([f"{100 * y.know.mean():.2f}"] + [f"{100 * y[c].mean():.2f}" for c in ("theory_move", "theory", "theory_own")]) for y in (x[x["T"] == n] for x in sets)) + r"\\" + (r"\addlinespace" if n == 2500 and "50" not in name else ""))
     TABLES["tab_forms"] = "\n".join(rows)
-    # the same records with dependent items
+    # records with dependent items too; the periods planned have that dependence in both cases
     key, pairs = ["P", "sigma", "lam", "level", "rep", "T"], {}
     for w, a, (t, c) in (("rk", "K", two["rk"]), ("rm", "E", two["rm"])):
         d = fresh(read(dict(rk="record_check_shared.csv", rm="record_model_shared.csv")[w]))
-        x = d.merge(t[key + ["know", "know_se"]].rename(columns=dict(know="know_apart", know_se="know_apart_se")), on=key, validate="one_to_one")
+        x = d.merge(t[key + ["know_50", "know_se_50"]].rename(columns=dict(know_50="know_apart", know_se_50="know_se_apart")), on=key, validate="one_to_one")
         assert len(x) == len(d) and d.failed.sum() == 0
-        x["more"], pairs[w] = x.know - x.know_apart, x
+        x["more"], pairs[w] = x.know_50 - x.know_apart, x
         c = c[(c.f == 0.5) & c.rep.isin(x.rep.unique())]
         for k, g in (("", 0.99), ("Low", 0.95)):
             y, s = x[x.level == g], (1 - c.plan / c.robust)[c.level == g].mean()
             for v, n in (("Fifty", 50), ("Hun", 100), ("FiveH", 500)):
-                N["rd" + a + v + k], N["rd" + a + "Apart" + v + k] = (f"{100 * y[y['T'] == n][q].mean():.1f}" for q in ("know", "know_apart"))
-            N["rd" + a + "Even" + k], N["rd" + a + "EvenApart" + k] = (round2(crossing(y, s, q)) for q in ("know", "know_apart"))
+                N["rd" + a + v + k], N["rd" + a + "Apart" + v + k] = (f"{100 * y[y['T'] == n][q].mean():.1f}" for q in ("know_50", "know_apart"))
+            N["rd" + a + "Even" + k], N["rd" + a + "EvenApart" + k] = (round2(crossing(y, s, q)) for q in ("know_50", "know_apart"))
     x = pd.concat([p.assign(w=w) for w, p in pairs.items()])
     N["rdN"], N["rdSim"] = num(len(x) // 6), num(x.records.sum())
     more = x.groupby(["w", "level", "T"]).more.mean()
     N["rdMoreFifty"], N["rdMoreRest"] = (f"{100 * v.max():.1f}" for v in (more.xs(50, level="T"), more[more.index.get_level_values("T") > 50]))
     TABLES["tab_dependent"] = "\n".join(
-        f"{n} & " + " & ".join(f"{mean_se(y, 'know_apart', 2)} & {mean_se(y, d=2)}" for g in (0.99, 0.95) for y in (p[(p.level == g) & (p["T"] == n)] for p in pairs.values())) + r"\\" for n in (50, 100, 500))
+        f"{n} & " + " & ".join(f"{mean_se(y, 'know_apart', 2)} & {mean_se(y, 'know_50', 2)}" for g in (0.99, 0.95) for y in (p[(p.level == g) & (p["T"] == n)] for p in pairs.values())) + r"\\" for n in (50, 100, 500))
 
 
 def scaling():
@@ -320,6 +328,7 @@ def dependence():
     N["evSaveKnown"], N["evSaveRobust"] = num(w.known), num(w.robust)
     N["evSaveHigh"] = f"{100 * v[v.q >= 0.02].save.max():.0f}"
     N["evSaveHighMean"] = f"{100 * v[v.q >= 0.02].save.mean():.0f}"
+    N["evSaveOneMid"] = f"{100 * v[v.q == 0.01].save.median():.1f}"
     N["evSaveOne"], N["evSaveOneMax"] = f"{100 * v[v.q == 0.01].save.mean():.0f}", f"{100 * v[v.q == 0.01].save.max():.0f}"
     n = read("dependence_negative.csv")
     N["negWorst"], N["negBelow"], N["negCases"] = f"{100 * (n.level - n.worst).max():.2f}", str(int((n.worst < n.level).sum())), str(len(n))
@@ -365,6 +374,10 @@ def budget():
                     N[t + "N"], N[t + "Ratio"], N[t + "Within"], N[t + "Close"] = num(len(y)), f"{q.median():.2f}", f"{100 * near.mean():.0f}", num(near.sum())
                     N[t + "Cor"] = f"{np.corrcoef(np.log(y.even[ok]), np.log(y.star[ok]))[0, 1]:.2f}"
                     N[t + "Beyond"], N[t + "Below"] = num((y.even == np.inf).sum()), num((y.even == 0).sum())
+                    if not w:
+                        N[t + "Apart"] = num((y.even_apart / y.star).between(0.5, 2).sum())
+                        N[t + "Long"], N[t + "Short"] = num((~near & (q > 2)).sum()), num((~near & (q < 0.5)).sum())
+                        N[t + "Small"] = num((y.save < 0.01).sum())
                     if g and not v and not w:
                         for h, f in (("Quarter", 0.25), ("Half", 0.5), ("Full", 1.0)):
                             N[t + "Ratio" + h] = f"{q[y.f == f].median():.2f}"
@@ -378,7 +391,39 @@ def budget():
     N["beWorstSave"] = f"{100 * x.save.max():.1f}"
     name = {("", ""): "Combinations, by $T^*$", ("", "Point"): "\\enspace by simulated point", ("", "Simple"): "\\enspace by $T^*$, simple load", ("One", ""): "Problems, by $T^*$", ("One", "Point"): "\\enspace by simulated point", ("One", "Simple"): "\\enspace by $T^*$, simple load"}
     assert N["beRateBelow"] == N["beFitBelow"] == "0"
-    N["beBothN"], N["beBothClose"] = (str(sum(int(N[f"be{a}{q}"]) for a in ("Rate", "Fit"))) for q in ("N", "Close"))
+    for q in ("N", "Close", "Apart", "Long", "Short", "Small"):
+        N["beBoth" + q] = str(sum(int(N[f"be{a}{q}"]) for a in ("Rate", "Fit")))
+    N["beBothMiss"] = str(int(N["beBothN"]) - int(N["beBothClose"]))
+    assert N["beBothMiss"] == N["beBothLong"]                            # "in all the misses"
+    # where the formula fails: long records, and dependences so strong that T* is shorter than any record simulated
+    x = d.assign(q=d.even / d.star)
+    near, inside = x.q.between(0.5, 2), x.star.between(lo, hi)
+    long = inside & (x.star > 1000)
+    N["beUpTo"], N["beUpToMiss"] = str((inside & ~long).sum()), WORDS[(inside & ~long & ~near).sum()]
+    N["beLong"], N["beLongOpen"] = str(long.sum()), WORDS[(long & np.isinf(x.even)).sum()]
+    assert (near | np.isinf(x.even))[long].all()
+    point = x.even.between(lo, hi)
+    for w, z in (("", x.f <= 0.5), ("Full", x.f == 1)):
+        N["bePoint" + w], N["bePointNear" + w] = str((point & z).sum()), str((point & z & near).sum())
+    y = x[point & (x.star < lo) & ~near]
+    assert (y.f == 1).all() and (y.q > 2).all()
+    N["beStrong"] = WORDS[len(y)]
+    for w, v in (("Star", y.star), ("Point", y.even), ("Save", 100 * y.save)):
+        N[f"beStrong{w}Lo"], N[f"beStrong{w}Hi"] = f"{v.min():.0f}", f"{v.max():.0f}"
+    N["beStrongTimesLo"], N["beStrongTimesHi"] = f"{y.q.min():.1f}", f"{y.q.max():.1f}"
+    y = each.assign(near=(each.even / each.star).between(0.5, 2))
+    N["beOneShort"], N["beOneLong"] = (f"{100 * y.near[y.star.between(*z)].mean():.0f}" for z in ((50, 100), (1250, hi)))
+    # the same by shared fraction, with the cost of a record under each
+    R, rows2 = {k: fresh(read(f"record_{n}.csv")) for k, n in (("rates", "check"), ("model", "model"))}, []
+    for g in (0.99, 0.95):
+        for f in (0, 0.25, 0.5, 1.0):
+            cells = []
+            for kind, r in R.items():
+                col, x = f"know_{100 * f:.0f}" if f else "know", r[r.level == g]
+                y = d[(d.kind == kind) & (d.level == g) & (d.f == f) & d.star.between(lo, hi)]
+                cells += [mean_se(x[x["T"] == n], col) for n in (50, 500)] + ([str(len(y)), str(int((y.even / y.star).between(0.5, 2).sum())), f"{(y.even / y.star).median():.2f}"] if f else ["--"] * 3)
+            rows2.append(f"{f'{100 * g:g}' if f == 0 else ''} & {f:g} & " + " & ".join(cells) + r"\\" + (r"\addlinespace" if f == 1 and g == 0.99 else ""))
+    TABLES["tab_coverf"] = "\n".join(rows2)
     get = {(v, g, w, k): x for v, g, w, k, x in rows}
     TABLES["tab_breakeven"] = "\n".join(f"{t if g == 0.99 else ''} & {100 * g:g} & " + " & ".join(" & ".join(get[v, g, w, k]) for k in ("rates", "model")) + r"\\" for (v, w), t in name.items() for g in (0.99, 0.95))
     b = read("dependence_both.csv")
@@ -447,7 +492,7 @@ def machines():
         for m in ("full", "recent"):
             r = f.loc[0.99, m]
             N["mf" + ("Short" if m == "full" else "RecentShort") + tag] = f"{100 * (r.nominal - r.covered):.1f}"
-        names = (("part", "Item rate"), ("gamma", "Gamma"), ("plugin", "Plug-in"), ("full", "Integrated"), ("last 12", "\\enspace last 12 periods"), ("recent", "\\enspace last 8 periods"),
+        names = (("part", "Item rate"), ("gamma", "Gamma"), ("plugin", "Plug-in"), ("full", "Integrated"), ("yearly", "\\enspace refitted yearly"), ("last 12", "\\enspace last 12 periods"), ("recent", "\\enspace last 8 periods"),
                  ("last 4", "\\enspace last 4 periods"), ("last 2", "\\enspace last 2 periods"), ("shared", "Common effects"), ("joint", "\\enspace joint plan"))
         TABLES["tab_forward" + ("" if days == 84 else "month")] = "\n".join(
             name + f" & {num(f.loc[(0.95, m)].record)} & " + " & ".join(f"{100 * f.loc[(g, m)].covered:.1f} ({ci(f.loc[(g, m)], 'covered')})" for g in (0.8, 0.9, 0.95, 0.99))
@@ -465,6 +510,9 @@ def machines():
                 N["ml" + w + k + tag] = f"{100 * y.cost.mean():.1f}" if n > 20 else f"{100 * y.cost.mean():.0f}"
                 N["mlPred" + w + k + tag] = f"{100 * u[f'cost_{n * scale}_rel'].mean():.1f}"
                 N["ml" + w + k + "Ci" + tag] = between(*t_interval(100 * y.cost))
+                if n >= 50:
+                    q = x[x["T"] == n * scale].set_index("fleet").cost
+                    N["mlCor" + w + k + tag] = num(np.corrcoef(q, u.set_index("fleet")[f"cost_{n * scale}_rel"].reindex(q.index))[0, 1], 2)
                 if n >= 50 and days == 84 and g > 0.9:         # "all of them lie within the intervals"
                     lo, hi = t_interval(y.cost)
                     assert lo < u[f"cost_{n}_rel"].mean() < hi
@@ -491,6 +539,7 @@ def machines():
                 N["mcStar" + w + k + tag] = two(u.load.mean() / x) if x > 0 else r"$\infty$"
                 N["mcExcess" + w + k + tag], N["mcExcess" + w + k + "Ci" + tag] = num(x, 3), "{} to {}".format(*(signed(z, 3) for z in t_interval(u[a] / u[b] - 1)))
             N["mcStarInf" + k + tag] = WORDS[int((u.theta <= u.theta_apart).sum())]
+            N["mcPast" + k + tag] = WORDS[int((u.periods > u.star).sum())]         # records longer than T*
             z = u[u.fleet != "truck 2"]                        # the fleet with the largest counted excess
             x = (z.theta / z.theta_apart - 1).mean()
             N["mcExcessRest" + k + tag], N["mcStarRest" + k + tag] = num(x, 3), two(z.load.mean() / x) if x > 0 else r"$\infty$"
@@ -535,6 +584,8 @@ def machines():
             N["as" + w + k + "Pool"] = two(v["load"].mean() / (v.theta / v.apart - 1).mean())
         a, z = A[A.level == g].star, T[(T.level == g) & (T.days == 84)].star
         assert ((z > a.min()) & (z < a.max())).sum() == 7              # "seven of the fitted models"
+        r, z = A[A.level == g].groupby("fleet").star.agg(["min", "max"]), T[(T.level == g) & (T.days == 84)].set_index("fleet").star
+        N["asOwn" + k] = WORDS[int(((z > r["min"]) & (z < r["max"])).sum())]
         N["mcSingleLo" + k], N["mcSingleHi" + k] = f"{100 * v.single.min():.0f}", f"{100 * v.single.max():.0f}"
     assert S.within.max() < 0.5
     M = read("summary_machines_more.csv")
@@ -544,6 +595,11 @@ def machines():
         N["myTwoTwelve" + k], N["myTwoTwelve" + k + "Ci"] = signed(100 * r.same_cover), around(r, "same_cover")
         r = M[(M.days == 84) & (M.test == "against shared") & (M.level == g)].iloc[0]
         N["myJoint" + k], N["myJoint" + k + "Ci"] = signed(100 * r.same_cover), around(r, "same_cover")
+        for days, tag in ((84, ""), (28, "Month")):        # both models refitted on the same dates
+            r = M[(M.days == days) & (M.test == "against yearly") & (M.level == g)].iloc[0]
+            N["myYear" + k + tag], N["myYear" + k + "Ci" + tag] = signed(100 * r.same_cover), around(r, "same_cover")
+            r = M[(M.days == days) & (M.test == "against full") & (M.level == g)].iloc[0]
+            N["myStale" + k + tag], N["myStale" + k + "Ci" + tag] = signed(100 * r.same_cover), around(r, "same_cover")
         m2 = M[(M.test == "silences kept") & (M.level == g)].set_index("method")
         for a, w in (("full", "Full"), ("part", "Part"), ("gamma", "Gamma"), ("plugin", "Plug")):
             N["myKept" + w + k], N["myKept" + w + k + "Ci"] = f"{100 * m2.covered[a]:.1f}", ci(m2.loc[a], "covered")
@@ -588,9 +644,11 @@ def machines():
 
 def stores():
     """The mining fleets with one store for all the machines of each."""
-    F, E, V, T = (read(f"summary_stores_{k}.csv") for k in ("forward", "equal", "value", "theory"))
+    F, E, V, T, Y = (read(f"summary_stores_{k}.csv") for k in ("forward", "equal", "value", "theory", "years"))
     name = lambda n: n.replace("dozer", "Dozers").replace("truck", "Trucks")
     two = lambda x: num(float(f"{x:.2g}"))
+    H = pd.concat([pd.read_csv(os.path.join(V3, "raw", f"stores_halves_{d}d.csv.gz")).query("T == 5 and method == 'alone'").assign(days=d) for d in (28, 84)])
+    H = H.groupby(["days", "level", "fleet"])[["covered", "n"]].sum().reset_index()
     methods = (("part", "Part", "Item rate"), ("recent", "Recent", "Integrated, last three years"), ("alone", "Alone", "Integrated"), ("shared", "Shared", "Common effect"), ("joint", "Joint", "\\enspace joint plan"))
     rows = []
     for days, tag in ((28, ""), (84, "Long")):
@@ -617,6 +675,9 @@ def stores():
             N["stExtraLo" + tag], N["stExtraHi" + tag] = (f"{100 * x:.0f}" for x in ((z / (1 + z)).min(), (z / (1 + z)).max()))
             N["stLonger" + k + tag] = WORDS[int((u.star > u.periods).sum())]
             N["stInf" + k + tag] = WORDS[int((u.theta <= u.theta_apart).sum())]
+            N["stHalfWorst" + k + tag], N["stHalfBest" + k + tag] = f"{100 * (1 - u.miss.max()):.1f}", f"{100 * (1 - u.miss.min()):.1f}"
+            x = H[(H.days == days) & (H.level == g)]
+            N["stHalfFive" + k + tag] = f"{100 * (x.covered / x.n).mean():.1f}"
             for w, n in (("Five", 5), ("Ten", 10), ("Twenty", 20), ("Forty", 40)):
                 y = 100 * e[(e.target == g) & (e.full == 0) & (e["T"] == n)].cost.dropna()
                 if len(y) == len(u):
@@ -628,6 +689,33 @@ def stores():
             same = lambda r: "0" if m == "alone" else f"{signed(100 * r.same_cover)} ({between(100 * r.same_cover_lo, 100 * r.same_cover_hi)})" if np.isfinite(r.same_cover_lo) else "--"
             rows.append(f"{label} & {100 * a.covered:.1f} ({ci(a, 'covered')}) & {100 * b.covered:.1f} ({ci(b, 'covered')}) & {num(a.cost)} & {num(b.cost)} & {same(a)}" + r"\\" + (r"\addlinespace" if m == "joint" and days == 28 else ""))
     TABLES["tab_storeforward"] = "\n".join(rows)
+    rows = []
+    for days, tag in ((28, ""), (84, "Long")):
+        y = Y[Y.days == days].groupby(["level", "method"])[["covered", "covered_early", "covered_later", "cost"]].mean()
+        for m, w, label in (("alone", "Alone", "Integrated"), ("alone_late", "Late", "\\enspace last periods only"), ("years", "Years", "\\enspace yearly rates"),
+                            ("shared", "Shared", "Common effect"), ("years_shared", "Both", "\\enspace yearly rates")):
+            for g, k in ((0.95, "Low"), (0.99, "")):
+                r = y.loc[g, m]
+                N["sy" + w + k + tag], N["sy" + w + "Early" + k + tag], N["sy" + w + "Later" + k + tag] = (f"{100 * x:.1f}" for x in (r.covered, r.covered_early, r.covered_later))
+                if np.isfinite(r.cost):
+                    N["sy" + w + "Cost" + k + tag] = signed(100 * r.cost)
+                    N["sy" + w + "Less" + k + tag] = f"{-100 * r.cost:.1f}"
+            cells = [" & ".join("--" if not np.isfinite(x) else f"{100 * x:.1f}" for x in y.loc[g, m][["covered", "covered_early", "covered_later"]]) for g in (0.95, 0.99)]
+            c = y.loc[0.95, m].cost
+            rows.append(f"{days if m == 'alone' else ''} & {label} & {cells[0]} & {cells[1]} & {'--' if not np.isfinite(c) else '0' if m == 'alone' else signed(100 * c)}" + r"\\" + (r"\addlinespace" if m == "years_shared" and days == 28 else ""))
+        a = Y[(Y.days == days) & (Y.method == "alone") & (Y.level == 0.95)]
+        N["syWorse" + tag] = WORDS[int((a.covered_early < a.covered_later).sum())]
+    N["syYearsMoreLow"] = f"{float(N['syYearsLow']) - float(N['syAloneLow']):.1f}"
+    # orders per machine and period, last three years over the first three
+    from stores import load
+    change = []
+    for y, parts, _ in load(28).values():
+        rate = lambda z: z[parts].to_numpy().sum() / z.n.sum()
+        change.append(rate(y[y.block >= y.block.max() - 38]) / rate(y[y.block < 39]))
+    print("orders per machine, last three years over the first", np.round(change, 2))
+    N["syFell"], N["syRose"] = WORDS[sum(c < 0.8 for c in change)], WORDS[sum(c > 1.25 for c in change)]
+    N["syFellMost"], N["syFellLeast"] = (f"{100 * (1 - v):.0f}" for v in (min(change), max(c for c in change if c < 0.8)))
+    TABLES["tab_storeyears"] = "\n".join(rows)
     t, e, v = (x[x.days == 28] for x in (T, E, V))
     a, b = (t[t.level == g].set_index("fleet") for g in (0.95, 0.99))
     c = e[(e.target == 0.95) & (e.full == 0)].set_index(["fleet", "T"]).cost
@@ -637,9 +725,22 @@ def stores():
         f"{100 * c[n, 10]:.1f} & {100 * c[n, 20]:.1f} & {100 * s[n, 0.95]:.1f} & {100 * s[n, 0.99]:.1f}" + r"\\" for n, r in a.iterrows())
 
 
+def worked():
+    """The small example of the break-even record."""
+    from record_check import SHARES, lognormal_problem
+
+    x = lognormal_problem(np.array([0.5, 1, 2]), np.array([4.0, 3, 2]), 0.6, 0.95)
+    G = x.other_loads(False)[0]
+    apart, theta = (together(x.true, x.plan, c) for c in (x.aim[0], x.aim[1 + SHARES.index(0.5)]))
+    N["wxPlan"] = "{}, {} and {}".format(*map(int, x.plan))
+    N["wxSpent"] = f"{100 * sum(1 - l.cdf(int(k)) for l, k in zip(x.true, x.plan)):.1f}"
+    N["wxLoad"], N["wxDivide"], N["wxApart"], N["wxTheta"], N["wxGain"] = f"{G:.1f}", f"{1 + G / 50:.2f}", f"{apart:.3f}", f"{theta:.3f}", f"{theta / apart:.3f}"
+    N["wxStar"] = num(float(f"{break_even(G, theta, apart):.2g}"))
+
+
 def against():
     """Cost of the joint plan of the mining fleets against the two plans that ignore the dependence."""
-    V, E, F, P = (read(f"summary_machines_{k}.csv") for k in ("value", "equal", "forward", "pairs"))
+    V, E, M, P = (read(f"summary_machines_{k}.csv") for k in ("value", "equal", "more", "pairs"))
     v, e, f = (read(f"summary_stores_{k}.csv") for k in ("value", "equal", "forward"))
     show = lambda m, lo, hi: f"{signed(100 * m)} ({signed(100 * lo)} to {signed(100 * hi)})"
 
@@ -656,7 +757,7 @@ def against():
     dearer = lambda x: halves(x, lambda y: y.cost)
     machine, store = "Each machine", "Each fleet"
     first = [(machine, "Halves", saved(V), "level"), (machine, "Forward", lambda days, g: show(*(-pair.loc[(days, g[1]), "cost" + k] for k in ("", "_hi", "_lo"))), "level"), (store, "Halves", saved(v), "level")]
-    second = [(machine, "Halves", dearer(E), "target"), (machine, "Forward", ahead(F), "level"), (store, "Halves", dearer(e), "target"), (store, "Forward", ahead(f), "level")]
+    second = [(machine, "Halves", dearer(E), "target"), (machine, "Forward", ahead(M[M.test == "against yearly"]), "level"), (store, "Halves", dearer(e), "target"), (store, "Forward", ahead(f), "level")]
     rows = []
     for title, block in (("Against the independence plan of the same model, same nominal target", first), ("Against the plan of the plain model, equal observed cover", second)):
         rows.append(rf"\multicolumn{{5}}{{@{{}}l}}{{\emph{{{title}}}}}\\")
@@ -917,6 +1018,12 @@ def drives():
     N["drSizeCount"] = " and ".join(f"{100 * v:.1f}" for v in y[~y.together].sort_values("blocks")["count"])
     b = [x.p_blocks for x in r]
     assert max(b) < 0.05
+    low = [s.loc[(g, k, "full", 0.95)].p_blocks for g, k in four]
+    N["drLowPLo"], N["drLowPHi"] = f"{min(low):.2f}", f"{max(low):.2f}"
+    low = [s.loc[(g, k, "full", 0.95)] for g, k in four]
+    N["drLowTLo"], N["drLowTHi"] = (f"{f_(x.p_value for x in low):.2f}" for f_ in (min, max))
+    N["drLowMoreLo"], N["drLowMoreHi"] = (f"{f_(x.misses / (x.n * (1 - x.nominal)) for x in low):.1f}" for f_ in (min, max))
+    assert all(s.loc[(g, k, "full", 0.95)].covered_lo < 0.95 < s.loc[(g, k, "full", 0.95)].covered_hi for g, k in four)
     N["drBlockPLo"], N["drBlockPHi"] = f"{min(b):.4f}", f"{max(b):.3f}"
     from summary import many_hits
     g = read(os.path.join("raw", "drives_model_28d_0of1.csv.gz"))
@@ -992,7 +1099,7 @@ def parameters():
     add("Galley, exterior, technical units", "0.05, 0.2, 0.03", "per cabin", "A", "Ratios to cabins")
     add("Units per cabin", "3 or 2, 1, 1", "units", "A", "Lighting drivers (passenger or crew), USB supply, fan coil")
     m = {k: v["mtbf_h"] / 1e6 for k, v in p["products"].items()}
-    add("Time between failures", ", ".join(f"{v:.2f}" for v in m.values()), "$10^6$ h", "P", r"Datasheets, in the order of Table~5 of the paper \citep{meanwell_lpv60,schneider_atv212}; two are close equivalents")
+    add("Time between failures", ", ".join(f"{v:.2f}" for v in m.values()), "$10^6$ h", "P", r"Datasheets, in the order of Table~6 of the paper \citep{meanwell_lpv60,schneider_atv212}; two are close equivalents")
     add("Field factor", f"{p['field_factor']:g}", "--", "A", r"Pooled environment conversion 3.3 \citep{jeong2011}")
     add("Activation energy", f"{p['activation_energy_ev']:g}", "eV", "A", r"Within the 0.35--0.65 eV of the handbook for microcircuits \citep{milhdbk217f}")
     add("Zone temperature at 22$^\\circ$C outside", ", ".join(f"{v:g}" for v in p["zone_temp_base_c"].values()), "$^\\circ$C", "A", "Passenger and crew cabins, public areas, galley, technical spaces")
@@ -1010,7 +1117,7 @@ def parameters():
     add("Rate change", "0.6", "log rate", "A", "Changing rates only: standard deviation of one lognormal factor per item and manufacturer, from a random day on")
     add("Supply events", "0.2, 1, 4", "per ship-year", "A", "Event study only")
     add("Event severity", "0.05, 0.2, 0.5", r"\% of units", "A", "Event study only")
-    add("Relative cost", ", ".join(f"{v['cost']:g}" for v in p["products"].values()), "--", "A", "In the order of Table~5 of the paper")
+    add("Relative cost", ", ".join(f"{v['cost']:g}" for v in p["products"].values()), "--", "A", "In the order of Table~6 of the paper")
     TABLES["tab_params"] = "\n".join(w)
 
 
@@ -1306,7 +1413,7 @@ def example():
     assert (safe.stock == out.stock).all()
 
 
-N["codeTag"] = "v2.0"
+N["codeTag"] = "v2.1"
 
 
 def main():
@@ -1314,7 +1421,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "..", "build"))
     a = ap.parse_args()
     skipped = []
-    for f in (theory, record_costs, scaling, dependence, budget, machines, stores, against, ship, fleets, mission, drives, parameters, events, records, priors, planner, draws, estimation, checking, nuts, example, fits, seeds):
+    for f in (theory, worked, record_costs, scaling, dependence, budget, machines, stores, against, ship, fleets, mission, drives, parameters, events, records, priors, planner, draws, estimation, checking, nuts, example, fits, seeds):
         try:
             f()
         except (FileNotFoundError, KeyError, AttributeError, ValueError) as e:       # results still to be computed

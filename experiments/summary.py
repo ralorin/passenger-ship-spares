@@ -340,7 +340,7 @@ def machines():
                             together=g.short.sum() / max(1, (g.covered == 0).sum()),
                             **two_way(g, "block", "machine", ["covered", "nominal", "gap", "cost", "units", "log_score", "d_covered", "d_cost", "d_log_score"])))
         # the shortest window against the longest, and the joint plan against its own model
-        for ref, m in (("last 12", "last 2"), ("last 12", "full"), ("shared", "joint")):
+        for ref, m in (("last 12", "last 2"), ("last 12", "full"), ("shared", "joint"), ("yearly", "joint"), ("full", "yearly")):
             e = {l: equal_cover_interval(d[d.method.isin((ref, m))], ref, l)[m] for l in (0.95, 0.99)}
             more += [dict(days=days, test="against " + ref, level=l, method=m, same_cover=v[0], same_cover_lo=v[1], same_cover_hi=v[2]) for l, v in e.items()]
         for (f, level, method), g in d[d.level.isin((0.95, 0.99)) & d.method.isin(("full", "part", "shared", "joint"))].groupby(["fleet", "level", "method"]):
@@ -442,9 +442,18 @@ def assumed():
 def stores():
     """One store for each mining fleet (stores.py): cover and cost forward in time and in random
     halves, and the terms of the break-even record."""
-    fwd, equal, value, theory = [], [], [], []
+    fwd, equal, value, theory, years = [], [], [], [], []
     for days in (28, 84):
         name = lambda part: os.path.join(RAW, f"stores_{part}_{days}d")
+        # cover of the random halves in the first three years and later, and cost of the plans
+        cost = pd.concat([pd.read_csv(name(part) + ".csv.gz").query("full == 1") for part in ("halves", "years")]).groupby(["level", "fleet", "method"]).cost.mean()
+        for part in ("halves", "late", "years"):
+            d = pd.read_csv(name(part) + "_dates.csv.gz")
+            d["met"], d["early"] = d.short == 0, d.block < 3 * 364 // days
+            for (level, f, m), g in d.groupby(["level", "fleet", "method"]):
+                years.append(dict(days=days, level=level, fleet=f, method=m + ("_late" if part == "late" else ""), covered=g.met.mean(), nominal=g.nominal.mean(),
+                                  covered_early=g.met[g.early].mean(), covered_later=g.met[~g.early].mean(),
+                                  cost=np.nan if part == "late" else cost[level, f, m] / cost[level, f, "alone"] - 1))
         d = pd.read_csv(name("forward") + ".csv.gz")
         d["machine"], d["gap"] = d.fleet, d.covered - d.nominal
         for level in (0.95, 0.99):
@@ -471,7 +480,7 @@ def stores():
                          theta_apart=spent / apart, theta_model=s[f"theta_{level}"].mean(), theta_model_apart=s[f"apart_{level}"].mean(), load=a[f"load_{level}"].mean(),
                          **{c.replace(f"_{level}", ""): ((1 + a[c]) / (1 + a[f"cost_{level}_own"]) - 1).mean() for c in e if c.startswith(f"cost_{level}_")})
                 theory.append(dict(t, star=t["load"] / (t["theta_model"] / t["theta_model_apart"] - 1), star_count=t["load"] / max(t["theta"] / t["theta_apart"] - 1, 1e-12)))
-    for part, rows in (("forward", fwd), ("equal", equal), ("value", value), ("theory", theory)):
+    for part, rows in (("forward", fwd), ("equal", equal), ("value", value), ("theory", theory), ("years", years)):
         pd.DataFrame(rows).to_csv(os.path.join(OUT, f"summary_stores_{part}.csv"), index=False)
         rows = pd.DataFrame(rows)
         if part == "equal":
@@ -481,7 +490,9 @@ def stores():
 
 def break_even():
     """Record at which exact marginals save as much as a known dependence: `even`, from the
-    simulated records of record_check.py; `line`, from the costs predicted for the same lengths;
+    simulated records of record_check.py, with the cover measured under that dependence;
+    `even_apart`, the same with the cover that the plans would have if the items of the period
+    planned were independent; `line`, from the costs predicted for the same lengths;
     `star`, the formula, and `star_simple`, the formula with the simple load. For
     each problem, and for the means of each combination of spread, mean demand, target and shared
     fraction. Kind `rates`: lognormal multipliers of known spread; kind `model`: gamma multipliers,
@@ -503,24 +514,30 @@ def break_even():
         t = pd.read_csv(os.path.join(OUT, name + ".csv"))
         t = t[t.kind == "matched"]
         c = c.merge(t.drop_duplicates(key)[key + ["load_move"]], on=key, validate="many_to_one")
-        t = t.pivot(index=key, columns="T", values=["know", "theory_move"])
+        shares = {0.25: "know_25", 0.5: "know_50", 1.0: "know_100"}
+        t = t.pivot(index=key, columns="T", values=["know", "theory_move", *shares.values()])
         T = np.array(sorted(t["know"].columns), float)
         # against the independence plan, theta counts relative to its value under independence
         m = c.assign(kind=kind, save=1 - c.plan / c.robust, excess=c.theta / c.independent - 1).merge(t.set_axis([f"{a}_{b}" for a, b in t.columns], axis=1), left_on=key, right_index=True, validate="many_to_one")
         cols = {a: [f"{a}_{int(n)}" for n in T] for a in ("know", "theory_move")}
-        g = m.groupby(["kind", "sigma", "lam", "level", "f"])[["save", "excess", "load", "load_move"] + cols["know"] + cols["theory_move"]].mean().reset_index()
+        cols["here"] = [f"here_{int(n)}" for n in T]
+        m = m.assign(**{f"here_{int(n)}": np.select([m.f == f for f in shares], [m[f"{k}_{int(n)}"] for k in shares.values()], np.nan) for n in T})
+        assert m[cols["here"]].notna().all().all()
+        g = m.groupby(["kind", "sigma", "lam", "level", "f"])[["save", "excess", "load", "load_move"] + sum(cols.values(), [])].mean().reset_index()
         g["n"] = len(m) // len(g)
         for x, out in ((m, each), (g, means)):
-            x["even"], x["line"] = ([where(k, T, v) for k, v in zip(x[cols[a]].to_numpy(), x.save)] for a in ("know", "theory_move"))
+            x["even"], x["even_apart"], x["line"] = ([where(k, T, v) for k, v in zip(x[cols[a]].to_numpy(), x.save)] for a in ("here", "know", "theory_move"))
             for a, load in (("star", x.load_move), ("star_simple", x.load)):
                 x[a] = np.where(x.excess > 1e-12, load / x.excess.clip(lower=1e-12), np.inf)
-            out.append(x.drop(columns=cols["know"] + cols["theory_move"]))
+            out.append(x.drop(columns=sum(cols.values(), [])))
     d = pd.concat(means)
     d.to_csv(os.path.join(OUT, "summary_break_even.csv"), index=False)
-    each = pd.concat(each)[["kind"] + key + ["f", "save", "even", "line", "star", "star_simple", "load", "load_move", "excess"]]
+    each = pd.concat(each)[["kind"] + key + ["f", "save", "even", "even_apart", "line", "star", "star_simple", "load", "load_move", "excess"]]
     each.to_csv(os.path.join(OUT, "summary_break_even_each.csv"), index=False)
     for name, e in (("means", d), ("each", each)):
         for (kind, level), x in list(e.groupby(["kind", "level"])) + [((k, "both"), v) for k, v in e.groupby("kind")]:
+            y = x[x.star.between(T[0], T[-1])]
+            print(name, kind, level, "within 2, cover if independent", (y.even_apart / y.star).between(0.5, 2).sum(), "under the dependence", (y.even / y.star).between(0.5, 2).sum(), "of", len(y))
             for by in ("even", "star"):
                 y = x[x[by].between(T[0], T[-1])]
                 q = y.even / y.star
